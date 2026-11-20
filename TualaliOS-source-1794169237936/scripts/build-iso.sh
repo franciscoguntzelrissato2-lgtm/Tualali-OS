@@ -18,10 +18,10 @@ cleanup(){
  [[ ! -e "$PARTIAL" ]] || rm -f -- "$PARTIAL"
 }
 for c in curl sha256sum xorriso unsquashfs mksquashfs mount mountpoint umount chroot awk sed grep df du find glib-compile-schemas; do need "$c"; done
-[[ $EUID -eq 0 ]] || die 'Run with sudo on Ubuntu 24.04.'
+[[ $EUID -eq 0 ]] || die 'Run with sudo on TuaLali OS.'
 [[ "$(uname -m)" == x86_64 ]] || die 'Build host must be x86-64.'
 . /etc/os-release
-[[ "${ID:-}" == ubuntu && "${VERSION_ID:-}" == 24.04* ]] || die 'Build host must be Ubuntu 24.04.'
+[[ "${ID:-}" == TuaLali ]] || die 'Build host must be TuaLali OS.'
 [[ ! -e "$WORK" && ! -L "$WORK" ]] || die "Work directory exists; inspect before retry: $WORK"
 [[ ! -e "$OUTPUT" && ! -e "$PARTIAL" ]] || die "Output exists; move it aside before rebuilding: $OUTPUT"
 mkdir -p "$WORK" "$DIST"
@@ -76,6 +76,6 @@ mv -- "$SQUASH.new" "$SQUASH"
 du -sx --block-size=1 "$ROOTFS" | awk '{print $1}' > "$TREE/casper/filesystem.size"
 (cd "$TREE" && find . -type f ! -name md5sum.txt -print0 | sort -z | xargs -0 md5sum > md5sum.txt)
 xorriso -indev "$BASE" -outdev "$PARTIAL" -update_r "$TREE" / -volid "$ISO_LABEL" -boot_image any replay -commit
-"$ROOT/scripts/validate-iso.sh" "$PARTIAL"
+"$ROOT/scripts/enhanced-validate-iso.sh" "$PARTIAL"
 mv -- "$PARTIAL" "$OUTPUT"; sha256sum "$OUTPUT" > "$OUTPUT.sha256"
 printf 'Candidate ISO: %s\nNot release-validated until docs/RELEASE.md passes.\n' "$OUTPUT"

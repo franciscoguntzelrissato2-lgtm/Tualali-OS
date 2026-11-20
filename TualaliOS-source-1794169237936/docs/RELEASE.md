@@ -10,6 +10,7 @@ Do not call an ISO functional or stable until each gate is recorded:
 - [ ] Confirm installer asks before destructive writes and names target plus plan.
 - [ ] Test offline installation with VM networking disabled.
 - [ ] Reboot installed VM and verify login, bootloader, packages, and branding.
+- [ ] Verify ISO passes enhanced validation tests (structural integrity, boot entries, VM boot simulation, installation script presence).
 - [ ] Save commands, host versions, VM settings, logs, and results in validation/.
 
 Current result: NOT RUN. No ISO is included.
