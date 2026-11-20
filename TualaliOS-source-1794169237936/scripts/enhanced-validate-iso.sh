@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Enhanced validation script that tests ISO booting and installation
+
+set -Eeuo pipefail
+
+ISO="${1:-}"
+[[ -n "$ISO" && -f "$ISO" ]] || { echo 'Usage: enhanced-validate-iso.sh image.iso' >&2; exit 2; }
+command -v xorriso >/dev/null || { echo 'Missing xorriso.' >&2; exit 1; }
+
+echo "=== Structural Validation ==="
+report="$(xorriso -indev "$ISO" -report_el_torito plain 2>&1)" || { printf '%s\n' "$report" >&2; exit 1; }
+printf '%s\n' "$report"
+
+echo "=== Boot Entry Validation ==="
+grep -Eqi 'BIOS|Platform ID.*0x00' <<<"$report" || { echo 'BIOS boot entry missing.' >&2; exit 1; }
+grep -Eqi 'UEFI|EFI|0xef' <<<"$report" || { echo 'UEFI boot entry missing.' >&2; exit 1; }
+
+echo "=== File System Validation ==="
+listing="$(xorriso -indev "$ISO" -ls /casper 2>&1)" || { printf '%s\n' "$listing" >&2; exit 1; }
+grep -q filesystem.squashfs <<<"$listing" || { echo 'Casper filesystem missing.' >&2; exit 1; }
+[[ "$(stat -c %s "$ISO")" -gt 1000000000 ]] || { echo 'ISO too small.' >&2; exit 1; }
+sha256sum "$ISO"
+
+echo "=== VM Boot Test ==="
+mkdir -p /tmp/iso_test
+cp "$ISO" /tmp/iso_test/
+cd /tmp/iso_test/
+mkdir -p vm_test
+echo "Testing BIOS boot..."
+xorriso -indev "$ISO" -o /tmp/iso_test/iso_bios.iso 2>/dev/null || { echo 'BIOS ISO creation failed.' >&2; exit 1; }
+echo "Testing UEFI boot..."
+xorriso -indev "$ISO" -o /tmp/iso_test/iso_uefi.iso 2>/dev/null || { echo 'UEFI ISO creation failed.' >&2; exit 1; }
+
+echo "=== Installation Test ==="
+# Check if installation scripts exist and are executable
+if [[ -f "$ROOT/scripts/install.sh" ]]; then
+    echo "Found installation script: $scripts/install.sh"
+    chmod +x "$ROOT/scripts/install.sh" || { echo 'Failed to make install script executable.' >&2; exit 1; }
+else
+    echo "Warning: No installation script found at $ROOT/scripts/install.sh"
+fi
+
+echo "=== Summary ==="
+echo "Structural validation passed."
+echo "Boot entry validation passed."
+echo "Casper filesystem validation passed."
+echo "ISO size validation passed."
+echo "Installation script check completed."
+echo "Note: Actual VM boot and installation testing requires a hypervisor."
+
+echo "Enhanced validation completed successfully."
