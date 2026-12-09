@@ -3,6 +3,11 @@
 
 set -Eeuo pipefail
 
+# Diretorio do projeto (o script mora em scripts/, o projeto e o pai dele).
+# Antes $ROOT nao era definido: com set -u, o teste de instalacao no fim
+# abortava o script por variavel nao definida.
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
 ISO="${1:-}"
 [[ -n "$ISO" && -f "$ISO" ]] || { echo 'Usage: enhanced-validate-iso.sh image.iso' >&2; exit 2; }
 command -v xorriso >/dev/null || { echo 'Missing xorriso.' >&2; exit 1; }
@@ -22,23 +27,28 @@ grep -q filesystem.squashfs <<<"$listing" || { echo 'Casper filesystem missing.'
 sha256sum "$ISO"
 
 echo "=== VM Boot Test ==="
-mkdir -p /tmp/iso_test
-cp "$ISO" /tmp/iso_test/
-cd /tmp/iso_test/
-mkdir -p vm_test
+# Pasta de teste ao lado da ISO (disco grande), nao em /tmp (tmpfs pequeno).
+TESTDIR="$(dirname -- "$ISO")/iso_test"
+rm -rf -- "$TESTDIR"; mkdir -p "$TESTDIR/vm_test"
+cp -- "$ISO" "$TESTDIR/"
+cd "$TESTDIR"
 echo "Testing BIOS boot..."
-xorriso -indev "$ISO" -o /tmp/iso_test/iso_bios.iso 2>/dev/null || { echo 'BIOS ISO creation failed.' >&2; exit 1; }
+xorriso -indev "$ISO" -o "$TESTDIR/iso_bios.iso" 2>/dev/null || { echo 'BIOS ISO creation failed.' >&2; exit 1; }
 echo "Testing UEFI boot..."
-xorriso -indev "$ISO" -o /tmp/iso_test/iso_uefi.iso 2>/dev/null || { echo 'UEFI ISO creation failed.' >&2; exit 1; }
+xorriso -indev "$ISO" -o "$TESTDIR/iso_uefi.iso" 2>/dev/null || { echo 'UEFI ISO creation failed.' >&2; exit 1; }
 
 echo "=== Installation Test ==="
 # Check if installation scripts exist and are executable
 if [[ -f "$ROOT/scripts/install.sh" ]]; then
-    echo "Found installation script: $scripts/install.sh"
+    echo "Found installation script: $ROOT/scripts/install.sh"
     chmod +x "$ROOT/scripts/install.sh" || { echo 'Failed to make install script executable.' >&2; exit 1; }
 else
     echo "Warning: No installation script found at $ROOT/scripts/install.sh"
 fi
+
+# Limpa as copias de teste (~3x o tamanho da ISO) para nao lotar o disco.
+cd "$ROOT"
+rm -rf -- "$TESTDIR"
 
 echo "=== Summary ==="
 echo "Structural validation passed."
