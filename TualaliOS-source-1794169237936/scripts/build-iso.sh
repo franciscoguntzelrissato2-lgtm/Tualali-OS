@@ -46,7 +46,9 @@ free_kib="$(df -Pk "$WORK" | awk 'NR==2{print $4}')"
 trap cleanup EXIT
 
 curl --fail --location --retry 3 --retry-all-errors --retry-delay 5 "$DEBIAN_SHA256SUMS_URL" -o "$WORK/SHA256SUMS"
-manifest_hash="$(awk -v f="$DEBIAN_ISO_NAME" '$2=="*"f{print $1}' "$WORK/SHA256SUMS")"
+# O SHA256SUMS do Debian usa dois espacos e sem '*' antes do nome
+# (estilo Ubuntu: '*nome'). Aceita os dois formatos.
+manifest_hash="$(awk -v f="$DEBIAN_ISO_NAME" '$2==f || $2=="*"f{print $1}' "$WORK/SHA256SUMS")"
 [[ "$manifest_hash" == "$DEBIAN_ISO_SHA256" ]] || die 'Pinned hash differs from official manifest.'
 if [[ ! -f "$BASE" ]]; then
  curl --fail --location --retry 3 --retry-all-errors --retry-delay 5 -C - "$DEBIAN_ISO_URL" -o "$BASE.part"
