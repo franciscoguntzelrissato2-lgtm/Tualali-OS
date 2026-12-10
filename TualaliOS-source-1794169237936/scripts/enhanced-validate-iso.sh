@@ -21,8 +21,10 @@ grep -Eqi 'BIOS|Platform ID.*0x00' <<<"$report" || { echo 'BIOS boot entry missi
 grep -Eqi 'UEFI|EFI|0xef' <<<"$report" || { echo 'UEFI boot entry missing.' >&2; exit 1; }
 
 echo "=== File System Validation ==="
-listing="$(xorriso -indev "$ISO" -ls /casper 2>&1)" || { printf '%s\n' "$listing" >&2; exit 1; }
-grep -q filesystem.squashfs <<<"$listing" || { echo 'Casper filesystem missing.' >&2; exit 1; }
+listing="$(xorriso -indev "$ISO" -ls /live 2>&1)" || { printf '%s\n' "$listing" >&2; exit 1; }
+grep -q filesystem.squashfs <<<"$listing" || { echo 'Live filesystem missing.' >&2; exit 1; }
+grep -q vmlinuz <<<"$listing" || { echo 'Live kernel missing.' >&2; exit 1; }
+grep -q initrd.img <<<"$listing" || { echo 'Live initrd missing.' >&2; exit 1; }
 [[ "$(stat -c %s "$ISO")" -gt 1000000000 ]] || { echo 'ISO too small.' >&2; exit 1; }
 sha256sum "$ISO"
 
@@ -53,7 +55,7 @@ rm -rf -- "$TESTDIR"
 echo "=== Summary ==="
 echo "Structural validation passed."
 echo "Boot entry validation passed."
-echo "Casper filesystem validation passed."
+echo "Live filesystem validation passed."
 echo "ISO size validation passed."
 echo "Installation script check completed."
 echo "Note: Actual VM boot and installation testing requires a hypervisor."

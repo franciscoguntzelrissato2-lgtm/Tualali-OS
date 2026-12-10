@@ -6,4 +6,4 @@
 4. Choose ISO mode if prompted unless a release note for that exact image says otherwise.
 5. Boot the destination computer from USB using its one-time boot menu.
 
-UEFI, Legacy BIOS, Secure Boot, Live mode, and offline installation are unverified. The current design retains Ubuntu's graphical installer; it is not a custom installer. Review the target disk and final partition plan and confirm destructive writes only on the destination computer.
+UEFI, Legacy BIOS, Secure Boot, Live mode, and offline installation are unverified. The current design retains Debian live's Calamares installer; it is not a custom installer. Review the target disk and final partition plan and confirm destructive writes only on the destination computer.

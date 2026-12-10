@@ -2,8 +2,8 @@
 
 Do not call an ISO functional or stable until each gate is recorded:
 
-- [ ] Build on clean Ubuntu 24.04 x86-64 and verify source ISO checksum.
-- [ ] Structural inspection finds BIOS and UEFI boot entries and Casper filesystem.
+- [ ] Build on clean Debian 13, Tualali OS or Ubuntu 24.04 x86-64 and verify source ISO checksum.
+- [ ] Structural inspection finds BIOS and UEFI boot entries and live/filesystem.squashfs.
 - [ ] UEFI and BIOS VM boot reach Live GNOME (where supported).
 - [ ] Check Files, Wi-Fi controls, audio, Bluetooth, USB, wallpaper, updates.
 - [ ] Test manual and automatic installs on separate disposable VM disks.
