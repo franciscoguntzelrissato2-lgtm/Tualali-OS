@@ -20,7 +20,7 @@ DEB_URL="${TUALALI_DEB_BASE_URL}/${DEB_FILE}"
 DEB_PATH="$WORK/$DEB_FILE"
 BASE="$WORK/$DEBIAN_ISO_NAME"; TREE="$WORK/iso-tree"; ROOTFS="$WORK/rootfs"
 SQUASH="$TREE/live/filesystem.squashfs"; OUTPUT="$DIST/TualaliOS.iso"; PARTIAL="$OUTPUT.partial"
-MOUNTED=(); RESOLV_SAVED=0
+MOUNTED=(); RESOLV_SAVED=0; HOSTS_SAVED=0
 die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 need(){ command -v "$1" >/dev/null 2>&1 || die "Missing tool: $1"; }
 cleanup(){
@@ -28,6 +28,9 @@ cleanup(){
  for p in "${MOUNTED[@]}"; do mountpoint -q "$p" && umount -R "$p"; done
  if [[ "$RESOLV_SAVED" == 1 && -e "$ROOTFS/etc/resolv.conf.original" ]]; then
   rm -f -- "$ROOTFS/etc/resolv.conf"; mv -- "$ROOTFS/etc/resolv.conf.original" "$ROOTFS/etc/resolv.conf"
+ fi
+ if [[ "$HOSTS_SAVED" == 1 && -e "$ROOTFS/etc/hosts.original" ]]; then
+  rm -f -- "$ROOTFS/etc/hosts"; mv -- "$ROOTFS/etc/hosts.original" "$ROOTFS/etc/hosts"
  fi
  [[ ! -e "$PARTIAL" ]] || rm -f -- "$PARTIAL"
 }
@@ -38,7 +41,13 @@ for c in curl sha256sum xorriso unsquashfs mksquashfs mount mountpoint umount ch
 # Host de build: Tualali OS, Debian 13 ou Ubuntu 24.04 (a maquina de build
 # atual e Ubuntu; o sistema dentro da ISO e Debian 13, nao o host).
 [[ "${ID:-}" == TuaLali || "${ID:-}" == tualali || "${ID:-}" == debian || "${ID:-}" == ubuntu ]] || die 'Build host must be Tualali OS, Debian 13 or Ubuntu 24.04.'
-[[ ! -e "$WORK" && ! -L "$WORK" ]] || die "Work directory exists; inspect before retry: $WORK"
+# Reaproveita um .work de uma tentativa anterior: mantem a ISO base e o
+# .deb ja baixados e verificados (o download e a parte mais lenta) e
+# limpa so iso-tree/rootfs, que sao refeitos do zero.
+if [[ -e "$WORK" || -L "$WORK" ]]; then
+ echo "Aviso: .work ja existe; reaproveitando ISO base e .deb, limpando iso-tree/rootfs."
+ rm -rf -- "$WORK/iso-tree" "$WORK/rootfs"
+fi
 [[ ! -e "$OUTPUT" && ! -e "$PARTIAL" ]] || die "Output exists; move it aside before rebuilding: $OUTPUT"
 mkdir -p "$WORK" "$DIST"
 free_kib="$(df -Pk "$WORK" | awk 'NR==2{print $4}')"
@@ -76,6 +85,19 @@ ORIG_VOLID="$(xorriso -indev "$BASE" -pvd_info 2>/dev/null | awk -F': ' '/^Volum
 unsquashfs -d "$ROOTFS" "$SQUASH" >/dev/null
 cp -a "$ROOTFS/etc/resolv.conf" "$ROOTFS/etc/resolv.conf.original"; RESOLV_SAVED=1
 rm -f -- "$ROOTFS/etc/resolv.conf"; cp --dereference /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
+# O /etc/hosts do rootfs live vem vazio (0 bytes), mas o apt do chroot
+# precisa resolver o proxy de saida do host (hatch-egress-proxy), cujo
+# apelido so existe no /etc/hosts do host. Copia junto com o resolv.conf
+# e o cleanup restaura o original.
+cp -a "$ROOTFS/etc/hosts" "$ROOTFS/etc/hosts.original" 2>/dev/null || true; HOSTS_SAVED=1
+rm -f -- "$ROOTFS/etc/hosts"; cp --dereference /etc/hosts "$ROOTFS/etc/hosts"
+# A ISO live do Debian traz uma fonte apt para o meio live
+# (file:/run/live/medium), que nao existe dentro do chroot de build —
+# o apt-get update morre nela. Desabilita so no rootfs da ISO.
+for f in "$ROOTFS/etc/apt/sources.list" "$ROOTFS"/etc/apt/sources.list.d/*; do
+ [[ -f "$f" ]] || continue
+ sed -i -e '/file:\/run\/live\/medium/ s/^/# desabilitado no build: /' "$f"
+done
 for p in dev proc sys run; do
  mkdir -p "$ROOTFS/$p"; mount --rbind "/$p" "$ROOTFS/$p"; mount --make-rslave "$ROOTFS/$p"; MOUNTED+=("$ROOTFS/$p")
 done
@@ -104,7 +126,7 @@ installed="$(chroot "$ROOTFS" dpkg-query -W -f='${Version}' tualali-desktop 2>/d
 key_fp="$(gpg --show-keys --with-colons "$ROOTFS/usr/share/keyrings/tualali-archive-keyring.asc" 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')"
 [[ "$key_fp" == "$TUALALI_KEY_FINGERPRINT" ]] || die "Keyring dentro do pacote nao e a chave nova ($TUALALI_KEY_FINGERPRINT). Encontrado: ${key_fp:-nenhum}."
 echo "tualali-desktop $installed instalado na ISO, com a chave nova."
-cleanup; MOUNTED=(); RESOLV_SAVED=0
+cleanup; MOUNTED=(); RESOLV_SAVED=0; HOSTS_SAVED=0
 install -D -m 0644 "$ROOT/branding/tualali-wallpaper.svg" "$ROOTFS/usr/share/backgrounds/tualali/tualali-wallpaper.svg"
 mkdir -p "$ROOTFS/usr/share/glib-2.0/schemas"
 cat > "$ROOTFS/usr/share/glib-2.0/schemas/99_tualali.gschema.override" <<'EOF'
