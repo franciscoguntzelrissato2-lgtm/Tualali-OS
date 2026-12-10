@@ -8,6 +8,7 @@
 # os-release como Debian 13 (trixie), e o live-config do Debian e o que
 # o pacote usa para o autologin no modo live.
 set -Eeuo pipefail
+umask 022
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 # shellcheck source=../config/release.env
 source "$ROOT/config/release.env"
@@ -85,12 +86,14 @@ ORIG_VOLID="$(xorriso -indev "$BASE" -pvd_info 2>/dev/null | awk -F': ' '/^Volum
 unsquashfs -d "$ROOTFS" "$SQUASH" >/dev/null
 cp -a "$ROOTFS/etc/resolv.conf" "$ROOTFS/etc/resolv.conf.original"; RESOLV_SAVED=1
 rm -f -- "$ROOTFS/etc/resolv.conf"; cp --dereference /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
+chmod 644 "$ROOTFS/etc/resolv.conf"
 # O /etc/hosts do rootfs live vem vazio (0 bytes), mas o apt do chroot
 # precisa resolver o proxy de saida do host (hatch-egress-proxy), cujo
 # apelido so existe no /etc/hosts do host. Copia junto com o resolv.conf
 # e o cleanup restaura o original.
 cp -a "$ROOTFS/etc/hosts" "$ROOTFS/etc/hosts.original" 2>/dev/null || true; HOSTS_SAVED=1
 rm -f -- "$ROOTFS/etc/hosts"; cp --dereference /etc/hosts "$ROOTFS/etc/hosts"
+chmod 644 "$ROOTFS/etc/hosts"
 # A ISO live do Debian traz uma fonte apt para o meio live
 # (file:/run/live/medium), que nao existe dentro do chroot de build —
 # o apt-get update morre nela. Desabilita so no rootfs da ISO.
