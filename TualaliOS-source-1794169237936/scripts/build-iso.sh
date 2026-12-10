@@ -129,7 +129,7 @@ installed="$(chroot "$ROOTFS" dpkg-query -W -f='${Version}' tualali-desktop 2>/d
 key_fp="$(gpg --show-keys --with-colons "$ROOTFS/usr/share/keyrings/tualali-archive-keyring.asc" 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')"
 [[ "$key_fp" == "$TUALALI_KEY_FINGERPRINT" ]] || die "Keyring dentro do pacote nao e a chave nova ($TUALALI_KEY_FINGERPRINT). Encontrado: ${key_fp:-nenhum}."
 echo "tualali-desktop $installed instalado na ISO, com a chave nova."
-cleanup; MOUNTED=(); RESOLV_SAVED=0; HOSTS_SAVED=0
+cleanup; set -e; MOUNTED=(); RESOLV_SAVED=0; HOSTS_SAVED=0
 install -D -m 0644 "$ROOT/branding/tualali-wallpaper.svg" "$ROOTFS/usr/share/backgrounds/tualali/tualali-wallpaper.svg"
 mkdir -p "$ROOTFS/usr/share/glib-2.0/schemas"
 cat > "$ROOTFS/usr/share/glib-2.0/schemas/99_tualali.gschema.override" <<'EOF'
@@ -167,6 +167,6 @@ if [[ -f "$TREE/md5sum.txt" ]]; then
  (cd "$TREE" && find . -type f ! -name md5sum.txt -print0 | sort -z | xargs -0 md5sum > md5sum.txt)
 fi
 xorriso -indev "$BASE" -outdev "$PARTIAL" -update_r "$TREE" / -volid "$ISO_LABEL" -boot_image any replay -commit
-"$ROOT/scripts/enhanced-validate-iso.sh" "$PARTIAL"
+"$ROOT/scripts/enhanced-validate-iso.sh" "$PARTIAL" || die 'Validacao da ISO falhou; ISO nao gerada.'
 mv -- "$PARTIAL" "$OUTPUT"; sha256sum "$OUTPUT" > "$OUTPUT.sha256"
 printf 'Candidate ISO: %s\nNot release-validated until docs/RELEASE.md passes.\n' "$OUTPUT"

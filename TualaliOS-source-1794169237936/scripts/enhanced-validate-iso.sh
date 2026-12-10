@@ -28,16 +28,15 @@ grep -q initrd.img <<<"$listing" || { echo 'Live initrd missing.' >&2; exit 1; }
 [[ "$(stat -c %s "$ISO")" -gt 1000000000 ]] || { echo 'ISO too small.' >&2; exit 1; }
 sha256sum "$ISO"
 
-echo "=== VM Boot Test ==="
-# Pasta de teste ao lado da ISO (disco grande), nao em /tmp (tmpfs pequeno).
-TESTDIR="$(dirname -- "$ISO")/iso_test"
-rm -rf -- "$TESTDIR"; mkdir -p "$TESTDIR/vm_test"
-cp -- "$ISO" "$TESTDIR/"
-cd "$TESTDIR"
-echo "Testing BIOS boot..."
-xorriso -indev "$ISO" -o "$TESTDIR/iso_bios.iso" 2>/dev/null || { echo 'BIOS ISO creation failed.' >&2; exit 1; }
-echo "Testing UEFI boot..."
-xorriso -indev "$ISO" -o "$TESTDIR/iso_uefi.iso" 2>/dev/null || { echo 'UEFI ISO creation failed.' >&2; exit 1; }
+echo "=== Boot Files Validation ==="
+# Checa se os arquivos de boot BIOS e UEFI existem de fato na ISO.
+# (A versao anterior tentava "copiar" a ISO com xorriso -o, que nao e
+# uma opcao valida do xorriso — o teste falhava sempre e, pior, o
+# build-iso.sh nao abortava com a falha. Nao ha como simular boot de
+# verdade aqui: isso exige um hypervisor, ver docs/RELEASE.md.)
+boot_listing="$(xorriso -indev "$ISO" -ls /isolinux /boot/grub 2>&1)" || { printf '%s\n' "$boot_listing" >&2; exit 1; }
+grep -q isolinux.bin <<<"$boot_listing" || { echo 'BIOS boot file isolinux.bin missing.' >&2; exit 1; }
+grep -q efi.img <<<"$boot_listing" || { echo 'UEFI boot file efi.img missing.' >&2; exit 1; }
 
 echo "=== Installation Test ==="
 # Check if installation scripts exist and are executable
@@ -48,16 +47,13 @@ else
     echo "Warning: No installation script found at $ROOT/scripts/install.sh"
 fi
 
-# Limpa as copias de teste (~3x o tamanho da ISO) para nao lotar o disco.
-cd "$ROOT"
-rm -rf -- "$TESTDIR"
-
 echo "=== Summary ==="
 echo "Structural validation passed."
 echo "Boot entry validation passed."
 echo "Live filesystem validation passed."
 echo "ISO size validation passed."
 echo "Installation script check completed."
+echo "Boot files validation passed."
 echo "Note: Actual VM boot and installation testing requires a hypervisor."
 
 echo "Enhanced validation completed successfully."
